@@ -1,40 +1,43 @@
-Dynamic Way Partitioning (Part F) Report
-========================================
+Part F Report: Dynamic Way Partitioning
+=======================================
 
-1. Technique: Utility-Based Cache Partitioning (UCP)
+1. What I implemented
 
-   The shared 16-way L2 is split between the two cores, as in SWP, but the
-   split is learned while the programs run instead of being fixed.
+   I implemented Utility-Based Cache Partitioning (UCP). Like SWP in Part E,
+   it splits the 16 ways of the shared L2 between the two cores. The
+   difference is that the split isn't fixed. The cache keeps track of how
+   useful extra ways would be to each core and changes the split while the
+   programs run.
 
-   Utility monitors (UMON). Each core has its own shadow tag directory that
-   tracks what that core's accesses would do if it had the whole L2 to
-   itself. To keep it cheap, only 1 in 32 L2 sets is monitored (32 of the
-   1024 sets). Each sampled set keeps 16 shadow tags per core in LRU stack
-   order. When a core's access hits a shadow tag at stack position i, the
-   core would have hit with i + 1 or more ways, so counter hits[core][i] is
-   incremented and the tag moves to the MRU position. A miss inserts the
-   tag at MRU and drops the LRU entry.
+   Monitoring. Each core gets a small set of "shadow tags" that act as if
+   that core had the whole L2 to itself. Watching every set would cost too
+   much, so I only monitor 1 out of every 32 sets (32 of the 1024 sets).
+   Each monitored set keeps 16 shadow tags per core, ordered from most to
+   least recently used. If an access hits the shadow tag at position i, that
+   core would have hit with i + 1 or more ways, so I increment
+   hits[core][i] and move the tag to the front. On a miss, the new tag goes
+   to the front and the oldest one is dropped.
 
-   Repartitioning. Every 100,000 L2 accesses, the controller tries every
-   split w = 1..15 (core 0 gets w ways, core 1 gets 16 - w) and computes the
-   total hits sum(hits[0][0..w-1]) + sum(hits[1][0..15-w]). It picks the
-   split with the most hits, so each way goes to the core that would gain
-   the most hits from it. With only two cores, checking all 15 splits is
-   cheap, so the greedy lookahead step from the paper isn't needed. Every
-   counter is then halved, so recent behavior counts more than old behavior
-   and the split can follow program phases.
+   Repartitioning. Every 100,000 L2 accesses, I try every split from 1/15
+   to 15/1 (core 0 gets w ways, core 1 gets 16 - w) and add up the hits
+   each core would get: sum(hits[0][0..w-1]) + sum(hits[1][0..15-w]). The
+   split with the most total hits wins. The paper uses a greedy lookahead
+   algorithm, but with only two cores there are just 15 possible splits, so
+   I check all of them. After choosing, I halve every counter so recent
+   behavior counts more than old behavior and the split can follow program
+   phases.
 
-   Enforcement. The learned split is enforced by the same victim selection
-   used for SWP (Part E). On an L2 miss, if the requesting core holds fewer
-   ways in the set than its current share, it evicts the LRU line of the
-   other core. Otherwise it replaces its own LRU line. Invalid ways are
-   always used first. The split starts at 8/8 and is selected with
-   -mode 4 -L2repl 3. Cache size, associativity, set count and line size
-   are unchanged.
+   Enforcing the split. This reuses my victim selection from Part E. On an
+   L2 miss, if the requesting core owns fewer ways in that set than its
+   current share, it takes the LRU line from the other core. Otherwise it
+   replaces its own LRU line. Empty ways are always used first. The split
+   starts at 8/8, and the scheme runs with -mode 4 -L2repl 3. I didn't
+   change the cache size, associativity, number of sets, or line size.
 
-   Implementation: cache.h (DWP_* constants, UMON state in struct Cache) and
-   cache.cpp (umon_update, dwp_repartition, dwp_monitor, the hook at the top
-   of cache_access, and the shared SWP/DWP branch in cache_find_victim).
+   Code: cache.h has the DWP_* constants and the monitor state in struct
+   Cache. cache.cpp has umon_update, dwp_repartition, dwp_monitor, the call
+   at the top of cache_access, and the shared SWP/DWP branch in
+   cache_find_victim.
 
 2. References
 
@@ -43,30 +46,33 @@ Dynamic Way Partitioning (Part F) Report
    Caches," Proc. 39th IEEE/ACM International Symposium on
    Microarchitecture (MICRO), 2006.
 
-3. Why it should outperform LRU (Part D) and SWP (Part E)
+3. Why it should beat LRU (Part D) and SWP (Part E)
 
-   LRU gives L2 space to whichever core misses most often, not to the core
-   that can actually reuse it. A streaming program (libq, lbm) fills the L2
-   with lines it never touches again, pushing out lines a reuse-friendly
-   program (bzip2) would have hit on.
+   Plain LRU gives cache space to whichever core misses the most, not to
+   the core that will actually reuse it. A streaming program like libq or
+   lbm keeps filling the L2 with lines it never touches again, and those
+   lines push out data that bzip2 would have hit on.
 
-   SWP prevents that, but with one fixed split. The best split depends on
-   the workload pair: the quota sweep below shows mix1 is best near 15/1,
-   while mix2 is best near 12/4. SWP at 8/8 is right for neither.
+   SWP stops that from happening, but it uses the same split for every
+   workload, and the best split changes from mix to mix. My quota sweep
+   below shows mix1 does best around 15/1 and mix2 around 12/4, so 8/8
+   isn't the best choice for either one.
 
-   UCP measures how many extra hits each additional way would give each
-   core, and moves ways to the core with the higher benefit. Tracking the
-   learned split at each repartition shows:
-   - mix1: it starts at 8/8, moves through 9 and 12, and settles at 15/1
-     (bzip2/libq) by the 4th interval. That is the same as the best static
-     split, because libq gains almost no hits from extra ways.
-   - mix2: it settles mostly at 12/4, again the best static split, but
-     moves toward lbm in some phases, so it ends slightly above the best
-     static split (52.484 vs. 52.339).
-   UCP finds a good split without knowing it in advance, and it adapts when
-   program phases change.
+   UCP measures how many extra hits each core would get from more ways and
+   gives the ways to whichever core benefits more. When I printed the split
+   at each repartition, I saw:
+   - mix1 (bzip2 + libq): it starts at 8/8, moves through 9 and 12, and
+     settles at 15/1 by the 4th interval. That matches the best static
+     split, which makes sense because libq gets almost nothing from extra
+     ways.
+   - mix2 (bzip2 + lbm): it mostly stays at 12/4, which is also the best
+     static split. In some phases it shifts a few ways toward lbm, so it
+     ends up slightly worse than the best static split (52.484 vs.
+     52.339).
+   So UCP finds a good split without being told ahead of time, and it can
+   adjust when the programs change behavior.
 
-4. Results: L2 read miss percentage (L2CACHE_READ_MISS_PERC)
+4. Results: L2 read miss % (L2CACHE_READ_MISS_PERC)
 
    Mix   | Workloads (core0+core1) | D (LRU) | E (SWP 8/8) | F (UCP)
    ------+-------------------------+---------+-------------+--------
@@ -74,16 +80,16 @@ Dynamic Way Partitioning (Part F) Report
    mix2  | bzip2 + lbm             |  55.476 |      53.434 |  52.484
    mix3  | lbm + libq              |  70.265 |      70.265 |  70.266
 
-   mix1: UCP lowers the L2 miss rate by 4.26 points vs. LRU and by 3.46
-   points vs. SWP 8/8, which is more than the 1% target.
+   mix1: UCP cuts the miss rate by 4.26 points compared to LRU and by 3.46
+   points compared to SWP 8/8, which clears the 1% target.
 
-   mix2: UCP beats LRU by 2.99 points and SWP 8/8 by 0.95 points, close to
-   the best static split (12/4: 52.339).
+   mix2: UCP is 2.99 points better than LRU and 0.95 points better than SWP
+   8/8. It comes close to the best static split (12/4: 52.339).
 
-   mix3: both programs stream through memory with almost no reuse, so no
-   split helps. Every scheme stays at about 70.27%.
+   mix3: both programs stream through memory and barely reuse anything, so
+   no split helps. Every scheme sits at about 70.27%.
 
-   For reference, static SWP quota sweep (core 0 ways -> L2 miss %):
+   For comparison, here is my static SWP sweep (core 0 ways -> L2 miss %):
 
    quota |  mix1  |  mix2  |  mix3
    ------+--------+--------+-------

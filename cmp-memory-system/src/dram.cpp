@@ -121,9 +121,6 @@ uint64_t dram_access(DRAM *dram, uint64_t line_addr, bool is_dram_write)
     }
 
     return delay;
-    // TODO: Update the appropriate DRAM statistics.
-    // TODO: Call the dram_access_mode_CDEF() function as needed.
-    // TODO: Return the delay in cycles incurred by this DRAM access.
 }
 
 /**

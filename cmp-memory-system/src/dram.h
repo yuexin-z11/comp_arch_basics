@@ -17,9 +17,6 @@
 //                              DATA STRUCTURES                              //
 ///////////////////////////////////////////////////////////////////////////////
 
-// TODO: Define any other data structures you need here.
-// Refer to Appendix B for details on data structures you will need here.
-
 // number of DRAM banks (one row buffer each)
 #define DRAM_NUM_BANKS 16
 
@@ -35,9 +32,6 @@ typedef struct RowbufEntry
 /** A DRAM module. */
 typedef struct DRAM
 {
-    // TODO: Define any other fields you need here.
-    // Refer to Appendix B for details on other fields you will need here.
-
     // open-row state per bank
     RowbufEntry perbank_row_buf[DRAM_NUM_BANKS];
 

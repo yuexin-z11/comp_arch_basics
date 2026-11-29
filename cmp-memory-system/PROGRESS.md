@@ -2,7 +2,7 @@
 
 Deadlines: **A+B+C** by Wed Nov 25, 2026, 11:59 pm ET. **D (+E+F)** by Fri Dec 4, 2026, 11:59 pm ET.
 
-Workflow: feature branches for A-D were merged with merge commits to preserve their commits. E is integrated directly on `main`.
+Workflow: feature branches for A-D and F were merged with merge commits to preserve their commits. E is integrated directly on `main`.
 
 ## Parts
 
@@ -14,7 +14,7 @@ Workflow: feature branches for A-D were merged with merge commits to preserve th
 | C: DRAM row buffer | 3 | `feature/dram-row-buffer` | `dram.cpp` | `C.S1MB.{OP,CP}.libq` | Verified |
 | D: two cores | 2 | `feature/two-core-memory-system` | `memsys.cpp` | `D.mix1` | Verified |
 | E: SWP (EC) | +2 | `main` | `cache.cpp` | `E.Q{1,2,3}.mix1` | Verified |
-| F: DWP (EC) | +3 | `lab4/part-f` | `cache.{h,cpp}`, `DWP_report.txt` | none (beat D/E miss % by >1% on one mix) | Todo |
+| F: DWP (EC) | +3 | `feature/dynamic-way-partitioning` | `cache.{h,cpp}`, `DWP_report.txt` | mix1: 67.383% L2 read misses vs. 71.641% LRU and 70.846% SWP 8/8 | Verified |
 
 ## What was added on top of the supplied framework
 
@@ -23,7 +23,7 @@ Commit `Import supplied CMP memory system framework` contains the framework exac
 ### Files added
 - `README.md`: project overview and how to build, test and run.
 - `PROGRESS.md`: this file.
-- `DWP_report.txt`: template for the Part F report.
+- `DWP_report.txt`: Part F design and results report.
 - `scripts/package.sh`: builds `submission/src_{ABC,DEF}.tar.gz`, `results_{ABC,DEF}.tar.gz` and copies `DWP_report.txt`.
 - `results/.gitkeep`: keeps the output directory that `runall.sh` writes to.
 
@@ -55,7 +55,7 @@ Remove each tag once its part is implemented and verified.
 ## Notes and gotchas
 - **Mix naming:** the handout text says Mix1 = libq+bzip2, Mix2 = libq+lbm, Mix3 = bzip2+lbm. `runall.sh` (whose output names get graded) uses mix1 = bzip2+libq, mix2 = bzip2+lbm, mix3 = lbm+libq. We follow `runall.sh`.
 - **Handout typo:** the Phase 2 steps say `src_ABC.tar.gz` / `results_ABC.tar.gz`, but the heading says `src_DEF` / `results_DEF`. `package.sh` uses the `_DEF` names.
-- Part F lines in `runall.sh` remain commented out until that policy is implemented.
+- Part F runs are enabled in `runall.sh`.
 - `dram.cpp` has its own `NUM_BANKS 16`; keep it consistent with `DRAM_NUM_BANKS` in `dram.h` (add a `static_assert` in Part C).
 - L2 is 1 MB, 16-way by default, so SWP 50% = `-SWP_core0ways 8`.
 - Random replacement may differ slightly from the reference (FAQ 3); only LRU is checked by `runtests.sh`.

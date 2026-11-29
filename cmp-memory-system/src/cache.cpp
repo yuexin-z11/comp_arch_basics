@@ -57,9 +57,7 @@ extern unsigned int SWP_CORE0_WAYS;
 Cache *cache_new(uint64_t size, uint64_t associativity, uint64_t line_size,
                  ReplacementPolicy replacement_policy)
 {
-    // TODO: Allocate memory to the data structures and initialize the required
-    //       fields. (You might want to use calloc() for this.)
-     // one zeroed Cache struct, so all stats start at 0
+    // one zeroed Cache struct, so all stats start at 0
     Cache *c = (Cache *)calloc(1, sizeof(Cache));
 
     c->num_ways = associativity;
@@ -303,19 +301,14 @@ unsigned int cache_find_victim(Cache *c, unsigned int set_index,
     }
 
     // LRU: the way touched longest ago loses
+    CacheSet *set = &c->sets[set_index];
     unsigned int victim = 0;
     for (unsigned int way = 1; way < c->num_ways; way++)
     {
-        if (c->sets[set_index].lines[way].last_access_time < c->sets[set_index].lines[victim].last_access_time)
+        if (set->lines[way].last_access_time < set->lines[victim].last_access_time)
             victim = way;
     }
     return victim;
-
-    // TODO: Find a victim way in the given cache set according to the cache's
-    //       replacement policy.
-    // TODO: In part A, implement the LRU and random replacement policies.
-    // TODO: In part E, for extra credit, implement static way partitioning.
-    // TODO: In part F, for extra credit, implement dynamic way partitioning.
 }
 
 /**

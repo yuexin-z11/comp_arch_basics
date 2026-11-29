@@ -36,9 +36,6 @@
 //                              DATA STRUCTURES                              //
 ///////////////////////////////////////////////////////////////////////////////
 
-// TODO: Define any other data structures you need here.
-// Refer to Appendix A for details on data structures you will need here.
-
 /** Possible replacement policies for the cache. */
 typedef enum ReplacementPolicyEnum
 {
@@ -81,9 +78,6 @@ typedef struct CacheSet
 /** A single cache module. */
 typedef struct Cache
 {
-    // TODO: Define any other fields you need here.
-    // Refer to Appendix A for details on other fields you will need here.
-
     // array of num_sets sets
     CacheSet *sets;
     // size / (line_size * num_ways)
